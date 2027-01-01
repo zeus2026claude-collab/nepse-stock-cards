@@ -1,0 +1,89 @@
+name: Update page
+
+on:
+  schedule:            # times are UTC; Nepal is 5 hours 45 minutes ahead
+    - cron: '51 1 * * 2-6'      # 7:36 am Nepal, Tuesday to Saturday: full rebuild
+    - cron: '34 5-10 * * 1-5'   # 11:19 am to 4:19 pm Nepal, Monday to Friday: hourly prices
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to run
+        type: choice
+        options: [full, live]
+        default: full
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/**', '.github/workflows/update.yml']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: ${{ !github.event.repository.private }}   # GitHub Pages is free only for public repositories
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -q -r requirements.txt
+
+      - name: Get the last saved data
+        run: |
+          mkdir -p data
+          if git fetch -q --depth 1 origin data; then git archive FETCH_HEAD | tar -x -C data; fi
+
+      - name: Update
+        env:
+          WATCHLIST: ${{ secrets.WATCHLIST }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          MODE: ${{ inputs.mode || (github.event.schedule == '51 1 * * 2-6' && 'full') || 'live' }}
+        run: python scripts/update.py "$MODE"
+
+      # One commit without history, so the repository never grows
+      - name: Save the data
+        run: |
+          cd data
+          rm -rf .git && git init -q -b data
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A && git commit -q -m "Data $(date -u +%FT%RZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+          rm -rf .git
+
+      - name: Put the page together
+        run: |
+          mkdir public && cp -r site/. public/ && cp data/*.json public/
+          rm -f public/sent.json public/targets.json
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      # GitHub pauses schedules in a public repository after 60 quiet days
+      - name: Keep the schedule awake
+        run: |
+          M=$(date -u +%Y-%m)
+          if [ "$(cat .github/last-month.txt 2>/dev/null)" != "$M" ]; then
+            echo "$M" > .github/last-month.txt
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add .github/last-month.txt && git commit -q -m "Monthly check-in $M" && git push -q
+          fi
+
+      - name: Report problems
+        run: if [ -f problems.txt ]; then cat problems.txt; exit 1; fi
