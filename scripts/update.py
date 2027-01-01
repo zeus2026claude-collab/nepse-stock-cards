@@ -75,7 +75,10 @@ def watchlist():
     seen = json.loads(f.read_text()) if f.exists() else {}
     today = json.loads((D / 'market.json').read_text())['date']
     out, keep = [], {}
-    for item in re.split(r'[,\s]+', os.environ.get('WATCHLIST', '').upper().strip()):
+    for item in re.sub(r'\s*([<>])\s*', r'\1', os.environ.get('WATCHLIST', '').upper()).replace('&', ' ').translate(str.maketrans(';|/"\'()[]:', ' ' * 10)).replace(',', ' ').split():
+        item = item.strip('.-')
+        if item in ('AND', 'WATCHLIST', ''):
+            continue
         m = re.fullmatch(r'([A-Z0-9]{1,14})(?:([<>])(\d+(?:\.\d+)?))?', item)
         if not m:
             if item:
