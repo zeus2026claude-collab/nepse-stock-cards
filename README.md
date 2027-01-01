@@ -10,6 +10,13 @@ An interactive page that teaches beginners how the Nepal share market works, wit
 - Four ways to read a chart: price action, ICT, breakout and wave theory
 - Hourly, daily, weekly and monthly trend for each share
 - A watchlist, price targets and IPO dates, with optional phone alerts
+- A plain-words story for each share: today's candle, the trend from 30 minutes to a month, what lines up with the move and which levels to watch
+- Who owns it: promoters, public, unlock dates and mutual fund holdings
+- Which brokers' clients bought and sold, from one day to three years
+- Reserves, debts, loans, and ten years of bonus, cash and right shares, with side by side comparison
+- A full-screen chart with averages, EMA, RSI, MACD, Bollinger bands and volume, going back ten years
+- A fair test of 24 chart rules on ten years of prices, after fees
+- Search by typing or speaking, and a button that sends a share's numbers to Claude with your question
 - A small neural network that retrains itself every morning and keeps score of its own forecasts
 
 ## How good is the forecast?
@@ -30,6 +37,10 @@ GitHub can start scheduled runs late. Results are kept in a separate `data` bran
 | `site/index.html` | The whole page, in plain JavaScript |
 | `scripts/refresh.py` | Prices, fundamentals, quarters |
 | `scripts/trends.py` | Trends in four timeframes |
+| `scripts/history.py` | Ten years of adjusted daily candles |
+| `scripts/backtest.py` | The test of chart rules |
+| `scripts/brokers.py` | Buying and selling by broker |
+| `scripts/company.py` | Owners, balance sheets, dividends, rights, news, fund holdings |
 | `scripts/forecast.py` | The neural network, written in NumPy |
 | `scripts/live.py` | Hourly prices |
 | `scripts/alerts.py` | Watchlist and IPO alerts |
@@ -55,9 +66,11 @@ The watchlist on the page is saved in each browser. It is separate from the `WAT
 ```
 pip install -r requirements.txt
 python scripts/update.py full
-mkdir public && cp site/* data/*.json public/
+mkdir public && cp -r site/* data/*.json data/h public/
 python -m http.server -d public
 ```
+
+Charts use [TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache 2.0).
 
 ## Data credits
 
@@ -66,6 +79,10 @@ Market data comes from these public projects:
 [simple1314z/nepse-auto-data](https://github.com/simple1314z/nepse-auto-data),
 [menaceXnadin/nepse-historical-market-data-csv](https://github.com/menaceXnadin/nepse-historical-market-data-csv),
 [jagdishsah126/nepse-floorsheet-archive](https://github.com/jagdishsah126/nepse-floorsheet-archive),
-[mekalimaicha/nepse-floorsheet](https://github.com/mekalimaicha/nepse-floorsheet) and
+[mekalimaicha/nepse-floorsheet](https://github.com/mekalimaicha/nepse-floorsheet),
+[mekalimaicha/Nepse-Index-Scarper](https://github.com/mekalimaicha/Nepse-Index-Scarper),
+[SamirWagle/Nepse-All-Scraper](https://github.com/SamirWagle/Nepse-All-Scraper),
+[Sawan-Mukhiya/NEPSE-news](https://github.com/Sawan-Mukhiya/NEPSE-news),
+[mazinod13/mutual-funds-datasets](https://github.com/mazinod13/mutual-funds-datasets) and
 [Shubhamnpk/yonepse](https://github.com/Shubhamnpk/yonepse).
 If one of them stops updating, that part of the page stops updating too. Check official figures at [nepalstock.com](https://www.nepalstock.com).

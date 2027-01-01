@@ -11,6 +11,7 @@ pull('zeutonx/NEPSE-Data','NEPSE-Data',['data/prices/by_company','data/market/in
 pull('simple1314z/nepse-auto-data','nepse-auto-data',['fundamentals','history/stocks'])
 pull('menaceXnadin/nepse-historical-market-data-csv','qr',['data'])
 f=pd.read_csv(R+'nepse-auto-data/fundamentals/fundamentals_latest.csv').set_index('symbol')
+if 'SHL' in f.index and f.loc['SHL','sharesOutstanding']<5e7: f.loc['SHL','sharesOutstanding']*=10  # Rs 10 face value, but the source counts Rs 100 shares
 b={os.path.basename(p)[:-4]:p for p in glob.glob(R+'NEPSE-Data/data/prices/by_company/*/*.csv')}
 SK={'Corporate_Debentures','Government_Bonds','Promoter_Share','Preference_Share'}
 SN={'Commercial_Bank':'Commercial banks','Development_Bank':'Development banks','Finance':'Finance','Hotel_and_Tourism':'Hotels & tourism','Hydropower':'Hydropower','Investment':'Investment','Life_Insurance':'Life insurance','Manufacturing_and_Processing':'Manufacturing','Microfinance':'Microfinance','Mutual_Fund':'Mutual funds','Non_Life_Insurance':'Non-life insurance','Others':'Others','Trading':'Trading'}

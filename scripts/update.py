@@ -1,6 +1,7 @@
 """Runs every step that keeps the page fresh. Nothing here needs an AI service.
 
   python scripts/update.py full   rebuild all data, retrain the network, then live prices and alerts
+  python scripts/update.py rebuild   the same, even if there is no new trading day
   python scripts/update.py live   newest hourly prices and alerts only
 
 State and published data live in ./data, which is public. Shares you follow are only ever stored there scrambled. Settings come from the environment:
@@ -32,14 +33,29 @@ def state(name):
     return D / name if (D / name).exists() else SEED / name
 
 
+def company(work):
+    """Ownership, balance sheets, dividends, rights and news. Runs every morning, even after a holiday."""
+    work.mkdir(parents=True, exist_ok=True)
+    prev = D / 'company.json'
+    if run('company.py', work, D / 'stocks.json', prev if prev.exists() else '-')[-1].startswith('COMPANY_READY'):
+        shutil.copy(work / 'company.json', D)
+
+
 def full(work):
-    last = json.loads((D / 'market.json').read_text())['date'] if (D / 'market.json').exists() else '2000-01-01'
+    last = '2000-01-01' if mode == 'rebuild' else json.loads((D / 'market.json').read_text())['date'] if (D / 'market.json').exists() else '2000-01-01'
     if not run('refresh.py', work, last)[-1].startswith('READY'):
         return
     if not any(x.startswith('TRENDS_READY') for x in run('trends.py', work, state('hourly.json'))):
         problems.append('trends did not finish, so the last good data stays up')
         return
     names = ['market', 'stocks', 'quarters', 'prices', 'mt', 'hourly']
+    if run('history.py', work)[-1].startswith('HISTORY_READY'):
+        shutil.rmtree(D / 'h', ignore_errors=True)
+        shutil.copytree(work / 'out' / 'h', D / 'h')
+        if run('backtest.py', work)[-1].startswith('TESTS_READY'):
+            names.append('tests')
+        if run('brokers.py', work, D, SEED)[-1].startswith('BROKERS_READY'):
+            names.append('brokers')
     if run('forecast.py', work, state('forecast.json'))[-1].startswith('FORECAST_READY'):
         names.append('forecast')
     elif not (D / 'forecast.json').exists():
@@ -120,10 +136,14 @@ def live_and_alerts(work):
 
 mode = sys.argv[1] if len(sys.argv) > 1 else 'live'
 with tempfile.TemporaryDirectory() as t:
-    if mode == 'full' or not (D / 'market.json').exists():
+    if mode == 'live' and not all((D / f'{n}.json').exists() for n in ('market', 'tests', 'brokers')):
+        mode = 'rebuild'                                 # first run, or a new part was added
+    if mode != 'live':
         full(Path(t) / 'full')
     if not (D / 'market.json').exists():
         sys.exit('There is no data yet and the first build failed. See the messages above.')
+    if mode != 'live' or not (D / 'company.json').exists():
+        company(Path(t) / 'company')
     w = Path(t) / 'live'
     w.mkdir()
     live_and_alerts(w)

@@ -34,7 +34,8 @@ for p in glob.glob(P+'prices/by_company/*/*.csv'):
 i=ix.reset_index();x=pd.DataFrame({'date':i.date,'o':i.open,'h':i[['high','close','open']].max(axis=1),'l':i[['low','close','open']].min(axis=1),'c':i.close});mt['NEPSE']={**multi(x),'D':{'d':x.date.tail(240).tolist(),**{k:[round(float(v),2) for v in x[k].tail(240)] for k in 'ohlc'},'v':[int(v) for v in i.turnover.fillna(0).tail(240)]}}
 # hourly candles from the exchange's own trade times
 B={s:dict(v) for s,v in prev['b'].items()};days=[d for d in prev['days'] if d in cal[-DAYS:]];skip=[d for d in prev['skip'] if d in cal[-DAYS:]]
-need=[d for d in cal[-DAYS:] if d not in days and not(d in skip and d<cal[-4])];src=[('jagdishsah126/nepse-floorsheet-archive','Floorsheet/%s.csv'),('mekalimaicha/nepse-floorsheet','data/%s_Floorsheet.csv')];tmp=tempfile.mkdtemp()
+H2={s:dict(v) for s,v in prev.get('h',{}).items()};hd=[d for d in prev.get('hd',[]) if d in cal[-10:]]  # half-hour candles, last 10 sessions
+need=[d for d in cal[-DAYS:] if (d not in days or (d in cal[-10:] and d not in hd)) and not(d in skip and d<cal[-4])];src=[('jagdishsah126/nepse-floorsheet-archive','Floorsheet/%s.csv'),('mekalimaicha/nepse-floorsheet','data/%s_Floorsheet.csv')];tmp=tempfile.mkdtemp()
 def load(d):
     for r,f in src:
         g=tmp+'/'+r.split('/')[1]
@@ -45,7 +46,7 @@ def load(d):
             if x.tradeTime.notna().mean()<.95 or len(x)<8000: continue
             x['t']=x.tradeTime.astype(str)
             if (x.t.str[:10]==d).mean()<.99: continue
-            x=x.sort_values('t',kind='stable');x['b']=(x.t.str[11:13].astype(int).clip(11,14)-11);ok=x.groupby('stockSymbol').contractRate.last();cmp=[abs(v/RAW[s][d]-1)<.01 for s,v in ok.items() if s in RAW and d in RAW[s]]
+            x=x.sort_values('t',kind='stable');x['b']=(x.t.str[11:13].astype(int).clip(11,14)-11);x['b2']=x.b*2+((x.t.str[14:16].astype(int)>=30)&(x.t.str[11:13].astype(int)<15)).astype(int);ok=x.groupby('stockSymbol').contractRate.last();cmp=[abs(v/RAW[s][d]-1)<.01 for s,v in ok.items() if s in RAW and d in RAW[s]]
             if len(cmp)<200 or np.mean(cmp)<.9: print('hourly source disagrees with closing prices on',d,r);continue
             return x
         except Exception as e: print('no hourly file',d,r,type(e).__name__)
@@ -57,6 +58,12 @@ for d in need:
     a=x.groupby(['stockSymbol','b']).contractRate.agg(['first','max','min','last'])
     for (s,b),v in zip(a.index,a.to_numpy()):
         if s in want: B.setdefault(s,{})[d+'T'+str(b)]=g5(v)
+    if d in cal[-10:]:
+        a=x.groupby(['stockSymbol','b2']).contractRate.agg(['first','max','min','last'])
+        for (s,b),v in zip(a.index,a.to_numpy()):
+            if s in want: H2.setdefault(s,{})[d+'T'+str(b)]=g5(v)
+        hd=sorted({*hd,d})
+    if d in days: continue
     days.append(d);skip=[z for z in skip if z!=d]
 days.sort();ds=set(days);B={s:{k:v for k,v in sorted(b.items()) if k[:10] in ds} for s,b in B.items()};B={s:b for s,b in B.items() if b}
 adj={s:{d:round(float(K[s][d]),5) for d in days if d in K[s] and abs(K[s][d]-1)>1e-4} for s in B if s in K};adj={s:a for s,a in adj.items() if a}
@@ -70,7 +77,7 @@ for d in days:
             if v: lp[s]=v[3]*adj.get(s,{}).get(d,1)
         row.append(sum(sh[s]*q for s,q in lp.items()))
     nx+=[[f'{d}T{b}',round(float(ix.close[d]*v/row[3]),2)] for b,v in enumerate(row)]
-json.dump({'date':LAST,'days':days,'skip':skip,'b':B,'adj':adj,'nepse':nx[8:]},open(O+'hourly.json','w'),separators=(',',':'));json.dump(mt,open(O+'mt.json','w'),separators=(',',':'))
+json.dump({'date':LAST,'days':days,'skip':skip,'b':B,'adj':adj,'nepse':nx[8:],'hd':hd,'h':{s:{k:v for k,v in sorted(b.items()) if k[:10] in hd} for s,b in H2.items()}},open(O+'hourly.json','w'),separators=(',',':'));json.dump(mt,open(O+'mt.json','w'),separators=(',',':'))
 if len(mt)<400 or mt['NEPSE']['D']['d'][-1]!=LAST: print('FAILED trends: stocks',len(mt));sys.exit(1)
 print('hourly days',len(days),days[:1],days[-1:],'missing',skip,'adjusted',list(adj)[:8])
 print('TRENDS_READY',LAST,'hourly includes last day:',LAST in ds)
