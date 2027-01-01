@@ -99,7 +99,7 @@ def notify(lines):
         print('no NTFY_TOPIC set, so no phone message')
         return False
     body = '\n'.join(lines[:12]) + (f'\n+{len(lines) - 12} more on the page' if len(lines) > 12 else '') + '\nLook before acting. Not buy or sell advice.'
-    req = urllib.request.Request(os.environ.get('NTFY_URL', 'https://ntfy.sh') + '/' + topic, data=body.encode(), headers={'Title': f"NEPSE: {len(lines)} new alert{'s' if len(lines) > 1 else ''}"})
+    req = urllib.request.Request(os.environ.get('NTFY_URL', 'https://ntfy.sh') + '/' + topic, data=body.encode(), headers={'Title': f"Base Camp: {len(lines)} new alert{'s' if len(lines) > 1 else ''}"})
     try:
         urllib.request.urlopen(req, timeout=30).read()
         return True

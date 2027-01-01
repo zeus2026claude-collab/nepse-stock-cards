@@ -1,4 +1,4 @@
-# NEPSE Stock Cards
+# Base Camp
 
 An interactive page that teaches beginners how the Nepal share market works, with a card for every listed security on NEPSE. It updates itself on GitHub Actions and is served by GitHub Pages. There is no server and no paid service.
 
